@@ -2,11 +2,11 @@
   "file": "test_voice.wav",
   "header_consistency": {
     "agrees": true,
-    "mismatches": [],
+    "mismatches": {},
     "duration": {
       "samples": 441000,
       "seconds": 10.0,
-      "remainder": 0,
+      "remainder_bytes": 0,
       "whole": true
     }
   },
@@ -76,7 +76,7 @@
     ]
   },
   "verdicts": {
-    "level_sentence": "peak -25.31 dBFS, RMS -51.01 dBFS, crest 25.70 dB",
+    "level_sentence": "peak-25.31 dBFS, RMS -51.01 dBFS, crest 25.70 dB",
     "record_sentence": "3 of 13 choices are named; 10 missing (device_name, capture_gain, mic_distance_cm, mic_polar_pattern, room_acoustic_treatment, ambient_noise_level, preamp_model, filter_highpass_hz, target_signal_type, operator_notes)"
   }
 }

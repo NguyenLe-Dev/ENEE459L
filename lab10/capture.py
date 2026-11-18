@@ -117,40 +117,147 @@ def wav_bytes(
     seconds: float,
     header_bytes: int = WAV_HEADER_BYTES,
 ) -> dict[str, Any]:
-    pass
-
+    sample_rate = _positive_int(sample_rate, "sample_rate")
+    channels = _positive_int(channels, "channels")
+    bit_depth = _positive_int(bit_depth, "bit_depth")
+    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):
+        raise CaptureError(f"seconds is {seconds!r}, which is not a duration.")
+    if float(seconds) < 0.0:
+        raise CaptureError(f"seconds is {seconds}, which is not a duration.")
+    if isinstance(header_bytes, bool) or not isinstance(header_bytes, int) or header_bytes < 0:
+        raise CaptureError(
+            f"header_bytes is {header_bytes!r}."
+        )
+    disc_samples = int(round(seconds * sample_rate))
+    ba = block_align(channels, bit_depth)
+    payload_bytes = disc_samples * ba
+    foot_print = payload_bytes + header_bytes
+    return {
+        "samples": disc_samples,
+        "block_align": ba,
+        "byte_rate": sample_rate * ba,
+        "data_bytes": payload_bytes,
+        "header_bytes": header_bytes,
+        "total_bytes": foot_print,
+    }
 
 def duration_from_bytes(
     data_bytes: int, sample_rate: int, channels: int, bit_depth: int
 ) -> dict[str, Any]:
-    pass
-
-
+    ba = block_align(channels, bit_depth)
+    _positive_int(sample_rate, "sample_rate")
+    if isinstance(data_bytes, bool) or not isinstance(data_bytes, int) or data_bytes < 0:
+        raise CaptureError(f"data_bytes is {data_bytes!r}, which is not a byte count.")
+    samples, remainder = divmod(data_bytes, ba)
+    return {
+        "samples": samples,
+        "seconds": float(samples) / float(sample_rate),
+        "remainder_bytes": remainder,
+        "whole": remainder == 0,
+    }
 def header_consistency(
     header: dict[str, Any], audio: dict[str, Any]
 ) -> dict[str, Any]:
-    pass
+    if not isinstance(header, dict) or not isinstance(audio, dict):
+        raise CaptureError("header and audio must be objects.")
+    mismatches = {}
+    for key in CHOICES_IN_HEADER:
+        if key not in header or key not in audio:
+            raise CaptureError(f"{key!r} is missing from the header or the audio block; nothing can be compared.")
+        if header[key] != audio[key]:
+            mismatches[key] = {"field": key, "header": header[key], "audio": audio[key]}
+    if header.get("data_bytes") is None:
+        raise CaptureError("the header has no 'data_bytes'.")
+    dur = duration_from_bytes(
+        data_bytes=header["data_bytes"],
+        sample_rate=header["sample_rate"],
+        channels=header["channels"],
+        bit_depth=header["bit_depth"]
+    )
+    return {
+        "agree": not mismatches,
+        "mismatches": mismatches,
+        "duration": dur,
+        "stated_seconds": float(audio.get("seconds", 0)),
+    }
 
 def dbfs(amplitude: float) -> float | None:
-    pass
+    if isinstance(amplitude, bool) or not isinstance(amplitude, (int, float)):
+        raise CaptureError(f"amplitude is {amplitude!r}, which is not a number.")
+    a = float(amplitude)
+    if a < 0.0 or a > 1.0:
+        raise CaptureError(f"amplitude is {a}. Levels here are magnitudes in [0, 1]; a negative one is a raw sample, and the sign of a raw sample says nothing about how loud it is.")
+    if a == 0.0:
+        return None
+    return 20.0 * math.log10(a)
 
 
 def bits_in_use(peak_dbfs: float | None, bit_depth: int) -> float:
     _positive_int(bit_depth, "bit_depth")
-    pass
+    if peak_dbfs is None:
+        return 0.0
+    if isinstance(peak_dbfs, bool) or not isinstance(peak_dbfs, (int, float)):
+        raise CaptureError(f"peak_dbfs is {peak_dbfs!r}, which is not a level.")
+    return max(0.0, float(bit_depth) + (float(peak_dbfs) / DB_PER_BIT))
 
 
 def level_sentence(level: dict[str, Any]) -> str:
-    pass
+    if level["silent"]:
+        return f"the capture is digitally silent: all {level['samples']} samples are zero"
+    p = level["peak_dbfs"]
+    parts = [f"peak{p:.2f} dBFS"]
+    if level["rms_dbfs"] is not None:
+        parts.append(f"RMS {level['rms_dbfs']:.2f} dBFS")
+    if level["crest_db"] is not None:
+        parts.append(f"crest {level['crest_db']:.2f} dB")
+    if level["clipped"] != 0:
+        parts.append(f"{level['clipped']} samples at the rail({100.0 * level['clip_rate']:.4f}%)")
+    return ", ".join(parts)
 
 
 def record_gaps(record: dict[str, Any]) -> dict[str, Any]:
-    pass
+    if not isinstance(record, dict):
+        raise CaptureError(f"record is {type(record).__name__}, which is not an object.")
+    present = []
+    missing = []
+    blank = []
+    for key in THIRTEEN_CHOICES:
+        if key not in record:
+            missing.append(key)
+        elif not str(record[key]).strip():
+            blank.append(key)
+        else:
+            present.append(key)
+    return {
+        "present": present,
+        "missing": missing,
+        "blank": blank,
+        "complete": not missing and not blank,
+        "in_header": list(CHOICES_IN_HEADER),
+        "hand_written": [k for k in THIRTEEN_CHOICES if k not in CHOICES_IN_HEADER],
+    }
 
 
 def record_sentence(gaps: dict[str, Any]) -> str:
-    pass
+    n = len(gaps["present"])
+    total = n + len(gaps["missing"]) + len(gaps["blank"])
+    if gaps["complete"]:
+        return (
+            f"all {total} choices are named, "
+            f"{len(gaps['in_header'])} of them also in the file header and "
+            f"{len(gaps['hand_written'])} of them nowhere else"
+        )
 
+    parts = []
+    if gaps["missing"]:
+        parts.append(
+            f"{len(gaps['missing'])} missing ({', '.join(gaps['missing'])})"
+        )
+    if gaps["blank"]:
+        parts.append(
+            f"{len(gaps['blank'])} present and empty ({', '.join(gaps['blank'])})"
+        )
+    return f"{n} of {total} choices are named; " + "; ".join(parts)
 
 # =====================================================================
 # Reading the WAV file & Running the analysis
