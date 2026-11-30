@@ -7,33 +7,60 @@ from typing import Any, Mapping, Sequence
 from pathlib import Path
 import json
 
-from tensors import (
-    SCALE_BYTES,
-    ZERO_BYTES,
-    Sample,
-    Tensor,
-    TensorError,
-    load_model,
-    dtype_bytes,
-    elements,
-    total_parameters,
-    materialise_samples,
-)
-
-from quantize_helper import (
-    _channel_slice,
-    _qmin_qmax,
-    _range_of,
-    _round_half_up,
-    _scale_zero,
-    CALIBRATIONS,
-    CLIP_METHODS,
-    DEFAULT_BITS,
-    DEFAULT_PERCENTILE,
-    GRANULARITIES,
-    MSE_CANDIDATES,
-    PRECISIONS,
-)
+try:
+    from .tensors import (
+        SCALE_BYTES,
+        ZERO_BYTES,
+        Sample,
+        Tensor,
+        TensorError,
+        load_model,
+        dtype_bytes,
+        elements,
+        total_parameters,
+        materialise_samples,
+    )
+    from .quantize_helper import (
+        _channel_slice,
+        _qmin_qmax,
+        _range_of,
+        _round_half_up,
+        _scale_zero,
+        CALIBRATIONS,
+        CLIP_METHODS,
+        DEFAULT_BITS,
+        DEFAULT_PERCENTILE,
+        GRANULARITIES,
+        MSE_CANDIDATES,
+        PRECISIONS,
+    )
+except ImportError:
+    from tensors import (
+        SCALE_BYTES,
+        ZERO_BYTES,
+        Sample,
+        Tensor,
+        TensorError,
+        load_model,
+        dtype_bytes,
+        elements,
+        total_parameters,
+        materialise_samples,
+    )
+    from quantize_helper import (
+        _channel_slice,
+        _qmin_qmax,
+        _range_of,
+        _round_half_up,
+        _scale_zero,
+        CALIBRATIONS,
+        CLIP_METHODS,
+        DEFAULT_BITS,
+        DEFAULT_PERCENTILE,
+        GRANULARITIES,
+        MSE_CANDIDATES,
+        PRECISIONS,
+    )
 
 
 # helper class and functions to carry the quantized tensor and its metadata around together
@@ -227,6 +254,10 @@ def precision_row(model_name: str, config: Mapping[str, Any],
         config.get("percentile", DEFAULT_PERCENTILE),
         config.get("calibration"),
     )
+    if precision not in PRECISIONS:
+        raise TensorError(
+            f"unknown precision {precision!r}; known: {list(PRECISIONS)}"
+        )
     if not label:
         raise TensorError("config missing or empty label")
     if precision == "int8":
