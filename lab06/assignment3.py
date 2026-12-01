@@ -275,13 +275,16 @@ def dequantize(quantized: Quantized) -> Tensor:
     )
 
 
-def to_fp16(tensor: Tensor) -> Tensor:
-    values = []
-    for value in tensor.data:
-        if not -65504.0 <= value <= 65504.0:
-            raise TensorError(f"{tensor.name}: {value} is outside binary16's range")
-        values.append(round(struct.unpack("e", struct.pack("e", float(value)))[0], 8))
-    return Tensor(name=tensor.name, shape=tensor.shape, data=tuple(values), dtype="fp16")
+def to_fp16(t: Tensor) -> Tensor:
+    out = []
+    for v in t.data:
+        if not -65504.0 <= v <= 65504.0:
+            raise TensorError(
+                f"{t.name}: {v} is outside binary16's range; FP16 would store "
+                "infinity and every number after this one would be a lie"
+            )
+        out.append(round(struct.unpack("e", struct.pack("e", float(v)))[0], 8))
+    return Tensor(name=t.name, shape=t.shape, data=tuple(out), dtype="fp16")
 
 
 def as_tensor(name: str, values: Sequence[float]) -> Tensor:
@@ -325,13 +328,14 @@ def bytes_stored(tensors: Sequence[Tensor], precision: str = "fp32",
                  granularity: str = "per_tensor") -> int:
     if precision not in PRECISIONS or granularity not in GRANULARITIES:
         raise TensorError(
-            f"unknown precision {precision!r} or granularity {granularity!r}"
+            f"unknown precision {precision!r} or granularity {granularity!r}; known precisions: {list(PRECISIONS)}, known granularities: {list(GRANULARITIES)}"
         )
-    total = 0
-    for tensor in tensors:
-        total += tensor.parameters * dtype_bytes(precision)
+    per = dtype_bytes(precision)
+    total = 0.0
+    for t in tensors:
+        total += t.parameters * per
         if precision == "int8":
-            groups = tensor.channels if granularity == "per_channel" else 1
+            groups = t.channels if granularity == "per_channel" else 1
             total += groups * (SCALE_BYTES + ZERO_BYTES)
     return int(total)
 
@@ -453,3 +457,63 @@ def sweep_precisions(
     if not rows:
         raise TensorError("no precision configurations were provided")
     return tuple(rows)
+
+
+def main() -> None:
+    model = {
+        "name": "assignment3_demo",
+        "tensors": [
+            Tensor(
+                "layer1.weights",
+                (4,),
+                (1.0, -1.0, 0.5, -0.5),
+                "fp32",
+            ),
+            Tensor(
+                "layer2.weights",
+                (4,),
+                (0.8, -0.2, 0.4, -0.9),
+                "fp32",
+            ),
+        ],
+        "activations": [
+            Sample("conv1", 0, (1.0, 0.5, -0.5, -1.0)),
+            Sample("conv1", 1, (2.0, 1.0, -1.0, -2.0)),
+            Sample("conv1", 2, (0.8, 0.4, -0.4, -0.8)),
+            Sample("conv1", 3, (1.6, 0.8, -0.8, -1.6)),
+        ],
+    }
+
+    configs = [
+        {"precision": "fp32"},
+        {"precision": "fp16"},
+        {
+            "label": "INT8 Per-Tensor (All)",
+            "precision": "int8",
+            "granularity": "per_tensor",
+            "symmetric": False,
+            "clip": "minmax",
+            "calibration": "all",
+        },
+        {
+            "label": "INT8 Per-Channel (Class 0)",
+            "precision": "int8",
+            "granularity": "per_channel",
+            "symmetric": True,
+            "clip": "minmax",
+            "calibration": "one_class",
+        },
+    ]
+
+    rows = sweep_precisions(model, configs)
+
+    import json
+
+    print(json.dumps({
+        "model": model["name"],
+        "configurations": list(rows),
+    }, indent=2))
+
+
+if __name__ == "__main__":
+    main()
