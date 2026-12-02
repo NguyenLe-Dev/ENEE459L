@@ -1,12 +1,12 @@
 {
   "schema_version": "1.0",
   "lab": "lab11",
-  "generated": "2026-11-18T18:49:53.249567+00:00",
+  "generated": "2026-12-02T18:27:41.833082+00:00",
   "device_id": "local-workstation",
   "audio": {
     "name": "test_voice.wav",
     "source": "/home/student/ENEE459L/lab11/test_voice.wav",
-    "sha256": "573f99b442b9210fc24a0001eada315cf3ecd2a37ad6db85e3158aa34c9f9286",
+    "sha256": "ba18c11c5f13beda3d8c4dedf5908f42fa109760d338e5644fcd5e3b29f5d02f",
     "sample_rate": 44100,
     "channels": 1,
     "bit_depth": 16,
@@ -49,16 +49,16 @@
   "events": {
     "collar_s": 0.5,
     "predicted_s": [
-      4.9
+      8.5
     ],
     "truth_s": [
-      4.800000000000001
+      8.3
     ],
     "log": [
       {
-        "onset_s": 4.9,
-        "index": 49,
-        "score": 0.9647718707172079,
+        "onset_s": 8.5,
+        "index": 85,
+        "score": 0.9913734435829804,
         "windows": 5
       }
     ]
@@ -67,9 +67,9 @@
     "match_before": {
       "matches": [
         {
-          "truth_s": 4.800000000000001,
-          "predicted_s": 4.7,
-          "delta_s": -0.10000000000000053
+          "truth_s": 8.3,
+          "predicted_s": 8.3,
+          "delta_s": 0.0
         }
       ],
       "hits": 1,
@@ -86,9 +86,9 @@
     "match_after": {
       "matches": [
         {
-          "truth_s": 4.800000000000001,
-          "predicted_s": 4.9,
-          "delta_s": 0.09999999999999964
+          "truth_s": 8.3,
+          "predicted_s": 8.5,
+          "delta_s": 0.1999999999999993
         }
       ],
       "hits": 1,
@@ -104,9 +104,9 @@
     },
     "latency_after": {
       "count": 1,
-      "mean_ms": 99.99999999999964,
-      "median_ms": 99.99999999999964,
-      "worst_ms": 99.99999999999964
+      "mean_ms": 199.9999999999993,
+      "median_ms": 199.9999999999993,
+      "worst_ms": 199.9999999999993
     },
     "smoothing_trade": {
       "rate_before": 0.0,
@@ -118,7 +118,7 @@
     },
     "sentences": {
       "match": "1 hits, 0 misses and 0 false alarms under a 500 ms collar; recall 1.000",
-      "latency": "1 hits, worst 100 ms, median 100 ms, mean 100 ms",
+      "latency": "1 hits, worst 200 ms, median 200 ms, mean 200 ms",
       "trade": "0.0 false alarms an hour became 0.0; recall 1.000 to 1.000, so the vote gained 0.000 of it and 200 ms of latency"
     }
   }
