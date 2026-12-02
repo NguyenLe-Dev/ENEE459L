@@ -324,9 +324,9 @@ def window_covers_residual(window_s: float, residual_ms_: float) -> dict[str, An
         "comfortable": safe >= COMFORTABLE_MARGIN,
     }
 def coverage(half_width_ms: float, hop_ms: float, frame_ms: float) -> float:
-    half_width = nonneg(half_width_ms, "half_width_ms")
-    hop = positive(hop_ms, "hop_ms")
-    frame = positive(frame_ms, "frame_ms")
+    half_width = _nonneg(half_width_ms, "half_width_ms")
+    hop = _positive(hop_ms, "hop_ms")
+    frame = _positive(frame_ms, "frame_ms")
     if hop > frame:
         a = frame
         b = hop
@@ -345,8 +345,8 @@ def coverage(half_width_ms: float, hop_ms: float, frame_ms: float) -> float:
 
 
 def coverage_knee(hop_ms: float, frame_ms: float) -> dict[str, float]:
-    hop = positive(hop_ms, "hop_ms")
-    frame = positive(frame_ms, "frame_ms")
+    hop = _positive(hop_ms, "hop_ms")
+    frame = _positive(frame_ms, "frame_ms")
     if hop > frame:
         a = frame
         b = hop
