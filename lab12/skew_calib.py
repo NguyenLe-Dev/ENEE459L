@@ -310,15 +310,57 @@ def residual_against_floor(residual_ms_: float, residual_rms_ms: float,
 
 
 def window_covers_residual(window_s: float, residual_ms_: float) -> dict[str, Any]:
-    pass
-
-
+    window_s = _positive(window_s, "window_s")
+    r = _nonneg(residual_ms_, "residual_ms")
+    window_ms = window_s * MS_PER_S
+    if residual_ms_ == 0:
+        raise SkewError("a zero residual indicates a bug where both streams read the same clock or source, making a ratio division invalid.")
+    safe = window_ms / residual_ms_
+    return {
+        "window_ms": window_ms,
+        "residual_ms": r,
+        "margin": safe,
+        "covers": window_ms >= r,
+        "comfortable": safe >= COMFORTABLE_MARGIN,
+    }
 def coverage(half_width_ms: float, hop_ms: float, frame_ms: float) -> float:
-   pass
+    half_width = nonneg(half_width_ms, "half_width_ms")
+    hop = positive(hop_ms, "hop_ms")
+    frame = positive(frame_ms, "frame_ms")
+    if hop > frame:
+        a = frame
+        b = hop
+    else:
+        a = hop
+        b = frame
+    knee_lo = (b-a) / 2.0
+    knee_hi = (b+a) / 2.0
+    if half_width <= knee_lo:
+        return (2.0 * half_width) / b
+    elif half_width >= knee_hi:
+        return 1.0
+    else:
+        u = knee_hi - half_width
+        return ((b - a)/b + (a**2-u**2)/(a*b))
 
 
 def coverage_knee(hop_ms: float, frame_ms: float) -> dict[str, float]:
-    pass
+    hop = positive(hop_ms, "hop_ms")
+    frame = positive(frame_ms, "frame_ms")
+    if hop > frame:
+        a = frame
+        b = hop
+    else:
+        a = hop
+        b = frame
+    plateau_ends_ms = (b-a)/2.0
+    full_ms = (b+a)/2.0
+    coverage_at_plateau = 2.0 * plateau_ends_ms / b
+    return {
+        "plateau_ends_ms": plateau_ends_ms,
+        "full_ms": full_ms,
+        "coverage_at_plateau": coverage_at_plateau,
+    }
 
 
 def uncompensated_half_window_ms(skew_ms: float, residual_ms_: float) -> float:
