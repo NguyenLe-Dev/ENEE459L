@@ -150,18 +150,55 @@ def rms_skew_ms(hop_ms: float, frame_ms_: float) -> float:
 
 
 def quantisation_floor(hop_ms: float, frame_ms_: float) -> dict[str, Any]:
-    pass
+    a = _positive(hop_ms, "hop_ms")
+    b = _positive(frame_ms_, "frame_ms")
+    wc = worst_case_skew_ms(a,b)
+    rms = rms_skew_ms(a,b)
+    va = a**2
+    vb = b**2
+    dominant = "hop" if a >= b else "frame" 
+    share = max(va, vb) / (va + vb)
+    return {
+        "worst_case_ms": wc,
+        "rms_ms": rms,
+        "ratio": wc / rms,
+        "dominant": dominant,
+        "dominant_share": share,
+    }
 
 
 def stamp_triple(capture_s: float, available_s: float,
                  decided_s: float) -> dict[str, float]:
-    pass
-
-
+    c = _nonneg(capture_s, "capture_s")
+    a = _nonneg(available_s, "available_s")
+    d = _nonneg(decided_s, "decided_s")
+    if a < c or d<a:
+        raise ClockError("an event cannot be processed before it arrives or arrive before it is captured")
+    dq_delay = (a-c) * MS_PER_S
+    ci_delay = (d-a) * MS_PER_S
+    tt_delay = (d-c) * MS_PER_S
+    return {
+        "capture_s": c,
+        "available_s": a,
+        "decided_s": d,
+        "to_available_ms": dq_delay,
+        "to_decided_ms": ci_delay,
+        "total_ms": tt_delay,
+    }
 def clock_agreement_ms(readings_a: Sequence[float],
                        readings_b: Sequence[float]) -> float:
-    pass
-
+    a = list(readings_a)
+    b = list(readings_b)
+    if not a or not b:
+        raise ClockError("both readings_a and readings_b must be non-empty sequences")
+    if len(a) != len(b):
+        raise ClockError("readings_a and readings_b are supposed to be simultaneous pairs.")
+    worst = 0.0
+    for i, (x, y) in enumerate(zip(a, b)):
+        x_s = _finite(x, f"readings_a[{i}]")
+        y_s = _finite(y, f"readings_b[{i}]")
+        worst = max(worst, abs(x_s - y_s))
+    return worst * MS_PER_S
 
 def queue_ms(capture_s: float, available_s: float) -> float:
     """The rung nobody measures: capture to first touch, in milliseconds.
