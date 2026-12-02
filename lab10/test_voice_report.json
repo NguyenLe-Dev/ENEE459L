@@ -19,11 +19,11 @@
     "total_bytes": 882044
   },
   "level_report": {
-    "peak": 0.05423139133884701,
-    "rms": 0.0028149673784347512,
-    "peak_dbfs": -25.31498506672795,
-    "rms_dbfs": -51.01053267307592,
-    "crest_db": 25.695547606347972,
+    "peak": 0.08990752891628773,
+    "rms": 0.0036549818394512727,
+    "peak_dbfs": -20.924078772701733,
+    "rms_dbfs": -48.7422955316912,
+    "crest_db": 27.818216758989465,
     "clipped": 0,
     "samples": 441000,
     "clip_rate": 0.0,
@@ -34,8 +34,8 @@
   },
   "resolution": {
     "full_scale_range_db": 96.329598608,
-    "bits_in_use": 11.795,
-    "wasted_bits": 4.205
+    "bits_in_use": 12.525,
+    "wasted_bits": 3.475
   },
   "stage_e_gaps": {
     "present": [
@@ -76,7 +76,7 @@
     ]
   },
   "verdicts": {
-    "level_sentence": "peak-25.31 dBFS, RMS -51.01 dBFS, crest 25.70 dB",
+    "level_sentence": "peak-20.92 dBFS, RMS -48.74 dBFS, crest 27.82 dB",
     "record_sentence": "3 of 13 choices are named; 10 missing (device_name, capture_gain, mic_distance_cm, mic_polar_pattern, room_acoustic_treatment, ambient_noise_level, preamp_model, filter_highpass_hz, target_signal_type, operator_notes)"
   }
 }
