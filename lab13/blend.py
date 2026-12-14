@@ -3,8 +3,12 @@ from __future__ import annotations
 import math
 from typing import Any, Iterable, Sequence
 
-from schema import SchemaError
-from soft import log_softmax_at, softmax_at
+try:
+    from .schema import SchemaError
+    from .soft import log_softmax_at, softmax_at
+except ImportError:
+    from schema import SchemaError
+    from soft import log_softmax_at, softmax_at
 
 # How far a declared alpha may sit from the balancing alpha before Stage C
 # stops calling them the same choice. Two percentage points: tighter than that
@@ -191,21 +195,116 @@ def balancing_alpha_table(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]
 def terms_at(teacher_logits: Sequence[float], student_logits: Sequence[float],
              label_index: int, T: float,
              tsq: bool = True) -> dict[str, Any]:
-    pass
+    d = soft_term(teacher_logits, student_logits, T, tsq=False)
+    f = tsq_factor(T)
+    s = d * f if tsq else d
+    h = hard_term(student_logits, label_index)
+    ratio = term_ratio(s, h) if h > 0.0 else None
+    return {
+        "soft": s,
+        "hard": h,
+        "kl": d,
+        "tsq": f,
+        "tsq_applied": bool(tsq),
+        "ratio": ratio,
+        "T": float(T),
+    }
 
 
 def epoch_terms(rows: Iterable[dict[str, Any]],
                 alpha: float) -> list[dict[str, Any]]:
-    pass
+    out: list[dict[str, Any]] = []
+    for i, r in enumerate(rows):
+        for key in ("epoch", "soft", "hard"):
+            if key not in r:
+                raise SchemaError(
+                    f"epoch_terms row {i} has no {key!r}. "
+                    "These are stage_c epoch records."
+                )
+        s = float(r["soft"])
+        h = float(r["hard"])
+        if s < 0.0 or h < 0.0:
+            raise SchemaError(
+                f"epoch_terms row {i} has a negative term "
+                f"(soft={s!r}, hard={h!r})."
+            )
+        sp = split(s, h, alpha) if s + h > 0.0 else None
+        out.append({
+            "epoch": int(r["epoch"]),
+            "soft": s,
+            "hard": h,
+            "ratio": term_ratio(s, h) if h > 0.0 else None,
+            "soft_share": sp["soft_share"] if sp else None,
+            "hard_share": sp["hard_share"] if sp else None,
+            "total": sp["total"] if sp else 0.0,
+            "balancing": balancing_alpha(s, h) if s + h > 0.0 else None,
+            "even": sp["even"] if sp else None,
+        })
+    return out
 
 
 def ratio_trend(rows: Iterable[dict[str, Any]]) -> dict[str, Any]:
-    pass
+    vals: list[tuple[int, float]] = []
+    for i, r in enumerate(list(rows)):
+        for key in ("epoch", "soft", "hard"):
+            if key not in r:
+                raise SchemaError(
+                    f"ratio_trend row {i} has no {key!r}. "
+                    "These are stage_c epoch records."
+                )
+        h = float(r["hard"])
+        if h > 0.0:
+            vals.append((int(r["epoch"]), float(r["soft"]) / h))
+    if len(vals) < 2:
+        raise SchemaError(
+            f"ratio_trend found only {len(vals)} valid epoch(s); at least 2 "
+            "are required."
+        )
+    first = vals[0][1]
+    last = vals[-1][1]
+    ups = sum(vals[k + 1][1] > vals[k][1] for k in range(len(vals) - 1))
+    downs = sum(vals[k + 1][1] < vals[k][1] for k in range(len(vals) - 1))
+    if abs(last - first) <= 1e-12:
+        direction = "flat"
+    elif last < first:
+        direction = "toward the labels"
+    else:
+        direction = "toward the teacher"
+    hi = max(vals, key=lambda pair: pair[1])
+    lo = min(vals, key=lambda pair: pair[1])
+    return {
+        "n": len(vals),
+        "first": first,
+        "last": last,
+        "change": last - first,
+        "factor": last / first if first > 0.0 else None,
+        "direction": direction,
+        "monotone": ups == 0 or downs == 0,
+        "max": hi[1],
+        "max_epoch": hi[0],
+        "min": lo[1],
+        "min_epoch": lo[0],
+    }
 
 
 def alpha_matches_split(alpha: float, soft: float, hard: float,
                         tol: float = SPLIT_TOL) -> dict[str, Any]:
-    pass
+    t = float(tol)
+    if t < 0.0:
+        raise SchemaError(f"alpha_matches_split tol={tol!r} is negative.")
+    sp = split(soft, hard, alpha)
+    bal = balancing_alpha(soft, hard)
+    ss = sp["soft_share"]
+    gap = abs(ss - ASSUMED_SHARE)
+    return {
+        "matches": gap <= t,
+        "declared": float(alpha),
+        "balancing": bal,
+        "gap": gap,
+        "soft_share": ss,
+        "assumed_share": ASSUMED_SHARE,
+        "tol": t,
+    }
 
 def main(output_path: str | Path = "blend_outputs.json") -> dict[str, Any]:
     """Run every function in blend.py and save the outputs to a JSON file."""

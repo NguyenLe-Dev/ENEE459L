@@ -4,7 +4,10 @@ from __future__ import annotations
 import math
 from typing import Any, Iterable, Sequence
 
-from schema import TEMPERATURES_MIN, SchemaError
+try:
+    from .schema import TEMPERATURES_MIN, SchemaError
+except ImportError:
+    from schema import TEMPERATURES_MIN, SchemaError
 
 import json
 from pathlib import Path
@@ -186,22 +189,58 @@ def same_picture(gap_a: float, t_a: float, gap_b: float,
 
 
 def top_k_mass(probs: Sequence[float], k: int) -> float:
-    pass
+    p = sorted((float(x) for x in probs), reverse=True)
+    if k <= 0 or k > len(p):
+        raise SchemaError(
+            f"top_k_mass k={k!r} is outside the valid range 1..{len(p)}."
+        )
+    return float(sum(p[:k]))
 
 
 def truncate_top_k(probs: Sequence[float], k: int) -> dict[str, Any]:
-    pass
+    p = [float(x) for x in probs]
+    if k <= 0 or k > len(p):
+        raise SchemaError(
+            f"truncate_top_k k={k!r} is outside the valid range 1..{len(p)}."
+        )
+    order = sorted(range(len(p)), key=lambda i: (-p[i], i))
+    kept = order[:k]
+    mass = sum(p[i] for i in kept)
+    if mass <= 0.0:
+        raise SchemaError("truncate_top_k kept mass is not positive.")
+    out = [0.0] * len(p)
+    for i in kept:
+        out[i] = p[i] / mass
+    return {
+        "probs": out,
+        "kept": kept,
+        "mass_kept": mass,
+        "renormalised": True,
+    }
 
 
 def temperature_row(logits: Sequence[float], T: float, label_index: int,
                     k: int) -> dict[str, Any]:
-    pass
+    p = softmax_at(logits, T)
+    return {
+        "temperature": float(T),
+        "probs": p,
+        "wrong_mass": wrong_class_mass(p, label_index),
+        "entropy": entropy(p),
+        "top_k_mass": top_k_mass(p, k),
+    }
 
 
 def temperature_table(logits: Sequence[float],
                       temperatures: Iterable[float], label_index: int,
                       k: int) -> list[dict[str, Any]]:
-    pass
+    ts = [float(t) for t in temperatures]
+    if not ts:
+        raise SchemaError("temperature_table called with no temperatures.")
+    return [
+        temperature_row(logits, t, label_index, k)
+        for t in ts
+    ]
 
 
 def main(output_path: str | Path = "soft_outputs.json") -> dict[str, Any]:
