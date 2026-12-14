@@ -5,10 +5,10 @@ from typing import Union
 import numpy as np
 from PIL import Image
 from scipy.ndimage import binary_closing, binary_opening, gaussian_filter
+from pathlib import Path
 
 
 def calculate_otsu_threshold(image: np.ndarray) -> int:
-    """Calculate the threshold that maximizes between-class variance."""
     pixels = np.asarray(image)
     if pixels.ndim != 2 or pixels.size == 0:
         raise ValueError("image must be a non-empty two-dimensional array")
@@ -41,28 +41,11 @@ def calculate_otsu_threshold(image: np.ndarray) -> int:
             where=foreground_probabilities > 0,
         )
 
-    variance = (
-        background_probabilities
-        * foreground_probabilities
-        * (background_means - foreground_means) ** 2
-    )
+    variance = background_probabilities * foreground_probabilities * (background_means - foreground_means) ** 2
     return int(np.argmax(variance))
 
 
-# Descriptive aliases make the threshold function easy to discover.
-otsu_threshold = calculate_otsu_threshold
-compute_otsu_threshold = calculate_otsu_threshold
-find_otsu_threshold = calculate_otsu_threshold
-get_otsu_threshold = calculate_otsu_threshold
-
-
-def otsu_binarization(
-    source_path: str,
-    destination_path: str,
-    smoothing: float = 1.0,
-    kernel_size: int = 3,
-) -> int:
-    """Load, threshold, clean, and save a grayscale binary image."""
+def otsu_binarization(source_path: str, destination_path: str, smoothing: float = 1.0, kernel_size: int = 3) -> int:
     with Image.open(source_path) as source:
         grayscale = source.convert("L")
         image = np.asarray(grayscale, dtype=np.uint8)
@@ -87,9 +70,20 @@ def otsu_binarization(
     return threshold
 
 
-# Common alternate names for the pipeline.
-run_binarization_pipeline = otsu_binarization
-binarize_image = otsu_binarization
-otsu_binarization_pipeline = otsu_binarization
-otsu_binarize = otsu_binarization
-binarization_pipeline = otsu_binarization
+def main() -> None:
+    image_path = Path(__file__).with_name("face.jpg")
+    output_path = Path(__file__).with_name("assignment4_output.png")
+
+    threshold = otsu_binarization(
+        str(image_path),
+        str(output_path),
+        smoothing=1.0,
+        kernel_size=3,
+    )
+
+    print(f"Otsu threshold: {threshold}")
+    print(f"Binary image saved to: {output_path}")
+
+
+if __name__ == "__main__":
+    main()
